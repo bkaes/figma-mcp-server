@@ -378,9 +378,18 @@ export class DesignManager {
    * Identify UI components in a design
    * @param figmaUrl Figma URL
    * @param nodeId Node ID (optional if URL contains node-id)
+   * @param maxDepth Maximum depth to traverse (optional, default: unlimited)
+   * @param nodeTypes Filter to specific node types (optional)
+   * @param limit Maximum number of components to return (optional)
    * @returns Identified UI components
    */
-  async identifyUIComponents(figmaUrl: string, nodeId?: string): Promise<UIComponents> {
+  async identifyUIComponents(
+    figmaUrl: string,
+    nodeId?: string,
+    maxDepth?: number,
+    nodeTypes?: string[],
+    limit?: number
+  ): Promise<UIComponents> {
     try {
       const { fileId, nodeId: urlNodeId } = extractFigmaIds(figmaUrl);
       
@@ -420,10 +429,10 @@ export class DesignManager {
       };
       
       // Analyze the node tree to identify components
-      this.analyzeNodeForComponents(rootNode, components);
-      
+      this.analyzeNodeForComponents(rootNode, components, maxDepth, nodeTypes, limit, 0);
+
       this.logger.debug(`Identified UI components in ${figmaUrl}`);
-      
+
       return components;
     } catch (error) {
       this.logger.error(`Error identifying UI components in ${figmaUrl}`, error);
@@ -435,11 +444,49 @@ export class DesignManager {
    * Analyze a node tree to identify UI components
    * @param node Node to analyze
    * @param components Components object to populate
+   * @param maxDepth Maximum depth to traverse (optional)
+   * @param nodeTypes Filter to specific node types (optional)
+   * @param limit Maximum number of components to return (optional)
+   * @param currentDepth Current depth in the tree
    */
-  private analyzeNodeForComponents(node: FigmaNode, components: UIComponents): void {
+  private analyzeNodeForComponents(
+    node: FigmaNode,
+    components: UIComponents,
+    maxDepth?: number,
+    nodeTypes?: string[],
+    limit?: number,
+    currentDepth: number = 0
+  ): void {
+    // Check if we've reached the depth limit
+    if (maxDepth !== undefined && currentDepth >= maxDepth) {
+      return;
+    }
+
+    // Check if we've reached the component limit
+    if (limit !== undefined) {
+      const totalComponents = components.charts.length + components.tables.length +
+        components.forms.length + components.navigation.length + components.cards.length +
+        components.buttons.length + components.dropdowns.length + components.other.length;
+
+      if (totalComponents >= limit) {
+        return;
+      }
+    }
+
+    // Check if this node matches the type filter
+    if (nodeTypes && nodeTypes.length > 0 && !nodeTypes.includes(node.type)) {
+      // Still traverse children even if parent doesn't match
+      if (node.children) {
+        for (const child of node.children) {
+          this.analyzeNodeForComponents(child, components, maxDepth, nodeTypes, limit, currentDepth + 1);
+        }
+      }
+      return;
+    }
+
     // Check if this node is a component
     const componentType = this.identifyComponentType(node);
-    
+
     if (componentType) {
       // Add to the appropriate category
       switch (componentType) {
@@ -469,11 +516,11 @@ export class DesignManager {
           break;
       }
     }
-    
+
     // Recursively analyze children
     if (node.children) {
       for (const child of node.children) {
-        this.analyzeNodeForComponents(child, components);
+        this.analyzeNodeForComponents(child, components, maxDepth, nodeTypes, limit, currentDepth + 1);
       }
     }
   }
@@ -484,13 +531,18 @@ export class DesignManager {
    * @returns Component type or null if not a component
    */
   private identifyComponentType(node: FigmaNode): string | null {
+    // Check if it's a FigJam table node by type
+    if (node.type === 'TABLE') {
+      return 'table';
+    }
+
     // Check node name for keywords
     const name = node.name.toLowerCase();
-    
+
     if (name.includes('chart') || name.includes('graph') || name.includes('plot')) {
       return 'chart';
     }
-    
+
     if (name.includes('table') || name.includes('grid') || name.includes('data table')) {
       return 'table';
     }

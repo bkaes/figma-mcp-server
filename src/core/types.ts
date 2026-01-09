@@ -414,6 +414,15 @@ export interface DeleteNodeArgs {
   nodeId: string;
 }
 
+export interface UpdateTableCellArgs {
+  figmaUrl?: string; // Optional in write mode
+  tableId: string;
+  rowIndex: number;
+  columnIndex: number;
+  text?: string;
+  fill?: FigmaFill | FigmaFill[];
+}
+
 // New types for enhanced features
 export interface FigmaVariable {
   id: string;
@@ -495,4 +504,6 @@ export enum FigmaTool {
   SET_EFFECTS = 'set_effects',
   SMART_CREATE_ELEMENT = 'smart_create_element',
   LIST_AVAILABLE_COMPONENTS = 'list_available_components',
+  UPDATE_TABLE_CELL = 'update_table_cell',
+  CONVERT_TO_COMPONENT = 'convert_to_component',
 }

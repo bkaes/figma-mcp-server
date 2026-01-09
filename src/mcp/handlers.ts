@@ -6,9 +6,8 @@ import {
   ErrorCode, 
   McpError
 } from '@modelcontextprotocol/sdk/types.js';
-import { 
-  FigmaTool, 
-  FigmaServerMode,
+import {
+  FigmaTool,
   ValidateTokenArgs,
   GetFileInfoArgs,
   GetNodeDetailsArgs,
@@ -24,7 +23,8 @@ import {
   SetStrokeArgs,
   SetEffectsArgs,
   SmartCreateElementArgs,
-  DeleteNodeArgs
+  DeleteNodeArgs,
+  UpdateTableCellArgs
 } from '../core/types.js';
 import { ModeManager } from '../mode-manager.js';
 import { ConfigManager } from '../core/config.js';
@@ -211,7 +211,21 @@ export class ToolHandlers {
           });
         case FigmaTool.LIST_AVAILABLE_COMPONENTS:
           return await this.listAvailableComponents();
-          
+        case FigmaTool.UPDATE_TABLE_CELL:
+          return await this.updateTableCell({
+            tableId: args.tableId as string,
+            rowIndex: args.rowIndex as number,
+            columnIndex: args.columnIndex as number,
+            text: args.text as string | undefined,
+            fill: args.fill as any
+          });
+
+        case FigmaTool.CONVERT_TO_COMPONENT:
+          return await this.convertToComponent({
+            nodeId: args.nodeId as string,
+            name: args.name as string | undefined
+          });
+
         default:
           throw new McpError(
             ErrorCode.MethodNotFound,
@@ -457,7 +471,7 @@ export class ToolHandlers {
    * @param args Identify components arguments
    * @returns Identified components
    */
-  private async identifyComponents(args: { figmaUrl: string; nodeId?: string }): Promise<any> {
+  private async identifyComponents(args: { figmaUrl: string; nodeId?: string; maxDepth?: number; nodeTypes?: string[]; limit?: number }): Promise<any> {
     try {
       this.logger.debug(`Identifying components for ${args.figmaUrl}`);
       
@@ -465,7 +479,13 @@ export class ToolHandlers {
       const designManager = this.modeManager.getReadonlyModeClient();
       
       // Identify components
-      const components = await designManager.identifyUIComponents(args.figmaUrl, args.nodeId);
+      const components = await designManager.identifyUIComponents(
+        args.figmaUrl,
+        args.nodeId,
+        args.maxDepth,
+        args.nodeTypes,
+        args.limit
+      );
       
       return {
         content: [
@@ -540,106 +560,93 @@ export class ToolHandlers {
   }
   
   /**
-   * Switch to write mode
+   * Switch to write mode (connect to Figma plugin)
    * @param args Switch to write mode arguments
    * @returns Switch result
    */
   private async switchToWriteMode(args: { prompt?: string }): Promise<any> {
     try {
-      this.logger.debug('Switching to write mode');
-      console.log('[ToolHandlers] Switching to write mode');
-      
-      // Check if already in write mode
-      if (this.modeManager.isWriteMode()) {
-        console.log('[ToolHandlers] Already in write mode');
+      this.logger.debug('Connecting to Figma plugin...');
+      console.log('[ToolHandlers] Connecting to Figma plugin...');
+
+      // Check if already connected
+      if (this.modeManager.isPluginConnected()) {
+        console.log('[ToolHandlers] Plugin already connected');
         return {
           content: [
             {
               type: 'text',
-              text: 'Already in write mode. You can now create and update designs.',
+              text: 'Plugin already connected. You can now create and update designs while also reading file info.',
             },
           ],
         };
       }
-      
-      // Switch to write mode
-      console.log('[ToolHandlers] Calling switchToMode(WRITE)');
-      const success = await this.modeManager.switchToMode(FigmaServerMode.WRITE);
-      console.log(`[ToolHandlers] switchToMode result: ${success}`);
-      
+
+      // Start the plugin bridge (WebSocket server)
+      console.log('[ToolHandlers] Starting plugin bridge...');
+      const success = await this.modeManager.connectPlugin();
+
       if (!success) {
-        console.log('[ToolHandlers] Failed to switch to write mode');
+        console.log('[ToolHandlers] Failed to start plugin bridge');
         return {
           content: [
             {
               type: 'text',
-              text: 'Failed to switch to write mode. Please make sure the Figma plugin is installed and running.',
+              text: 'Failed to start plugin bridge. Please check the server logs.',
             },
           ],
           isError: true,
         };
       }
-      
-      // Wait for the plugin bridge to connect to the plugin
-      console.log('[ToolHandlers] Waiting for plugin to connect...');
-      
-      // Get the write mode bridge
-      const bridge = this.modeManager.getWriteModeBridge();
-      
+
       // Wait for the plugin to connect with a timeout
+      console.log('[ToolHandlers] Plugin bridge started, waiting for plugin to connect...');
+
       let connected = false;
       let attempts = 0;
-      const maxAttempts = 10; // Try up to 10 times
-      
+      const maxAttempts = 10; // Try up to 10 times (10 seconds)
+
       while (!connected && attempts < maxAttempts) {
         console.log(`[ToolHandlers] Connection attempt ${attempts + 1}/${maxAttempts}`);
-        
-        // Check if the plugin is connected
-        if (bridge.pluginBridge && bridge.pluginBridge.isConnected()) {
+
+        if (this.modeManager.isPluginConnected()) {
           connected = true;
           console.log('[ToolHandlers] Plugin connected successfully');
           break;
         }
-        
+
         // Wait for 1 second before checking again
         await new Promise(resolve => setTimeout(resolve, 1000));
         attempts++;
       }
-      
-      // If still not connected after all attempts, return an error
-      if (!connected) {
-        console.log('[ToolHandlers] Plugin connection timed out');
-        
-        // Switch back to readonly mode
-        await this.modeManager.switchToMode(FigmaServerMode.READONLY);
-        
+
+      // Use custom prompt if provided, otherwise use default
+      const promptText = args.prompt || '';
+
+      if (connected) {
         return {
           content: [
             {
               type: 'text',
-              text: 'Failed to connect to the Figma plugin. Please make sure the Figma plugin is installed and running.',
+              text: `Successfully switched to write mode. ${promptText}`,
             },
           ],
-          isError: true,
+        };
+      } else {
+        // Plugin bridge is running but plugin hasn't connected yet
+        // This is OK - the user just needs to start the plugin in Figma
+        return {
+          content: [
+            {
+              type: 'text',
+              text: `Write mode enabled. Please open Figma and run the "Figma MCP Bridge" plugin to connect. ${promptText}`,
+            },
+          ],
         };
       }
-      
-      // Use custom prompt if provided, otherwise use default
-      const promptText = args.prompt ||
-        'To create or update designs, please open the Figma desktop app and run the Figma MCP plugin. ' +
-        'Once the plugin is connected, you can use the write mode tools to create and update designs.';
-      
-      return {
-        content: [
-          {
-            type: 'text',
-            text: `Successfully switched to write mode. ${promptText}`,
-          },
-        ],
-      };
     } catch (error) {
-      this.logger.error('Error switching to write mode', error);
-      console.error('[ToolHandlers] Error switching to write mode:', error);
+      this.logger.error('Error connecting to plugin', error);
+      console.error('[ToolHandlers] Error connecting to plugin:', error);
       throw error;
     }
   }
@@ -654,7 +661,7 @@ export class ToolHandlers {
       this.logger.debug(`Creating frame: ${args.name}`);
       
       // Check if in write mode
-      this.ensureWriteMode();
+      this.ensurePluginConnected();
       
       // Get the design creator from the mode manager
       const designCreator = this.modeManager.getWriteModeBridge();
@@ -686,7 +693,7 @@ export class ToolHandlers {
       this.logger.debug(`Creating shape: ${args.name} (${args.type})`);
       
       // Check if in write mode
-      this.ensureWriteMode();
+      this.ensurePluginConnected();
       
       // Get the design creator from the mode manager
       const designCreator = this.modeManager.getWriteModeBridge();
@@ -718,7 +725,7 @@ export class ToolHandlers {
       this.logger.debug(`Creating text: ${args.name}`);
       
       // Check if in write mode
-      this.ensureWriteMode();
+      this.ensurePluginConnected();
       
       // Get the design creator from the mode manager
       const designCreator = this.modeManager.getWriteModeBridge();
@@ -750,7 +757,7 @@ export class ToolHandlers {
       this.logger.debug(`Creating component: ${args.name}`);
       
       // Check if in write mode
-      this.ensureWriteMode();
+      this.ensurePluginConnected();
       
       // Get the design creator from the mode manager
       const designCreator = this.modeManager.getWriteModeBridge();
@@ -782,7 +789,7 @@ export class ToolHandlers {
       this.logger.debug(`Creating component instance: ${args.name}`);
       
       // Check if in write mode
-      this.ensureWriteMode();
+      this.ensurePluginConnected();
       
       // Get the design creator from the mode manager
       const designCreator = this.modeManager.getWriteModeBridge();
@@ -814,7 +821,7 @@ export class ToolHandlers {
       this.logger.debug(`Updating node: ${args.nodeId}`);
       
       // Check if in write mode
-      this.ensureWriteMode();
+      this.ensurePluginConnected();
       
       // Get the design creator from the mode manager
       const designCreator = this.modeManager.getWriteModeBridge();
@@ -846,7 +853,7 @@ export class ToolHandlers {
       this.logger.debug(`Deleting node: ${args.nodeId}`);
       
       // Check if in write mode
-      this.ensureWriteMode();
+      this.ensurePluginConnected();
       
       // Get the design creator from the mode manager
       const designCreator = this.modeManager.getWriteModeBridge();
@@ -878,7 +885,7 @@ export class ToolHandlers {
       this.logger.debug(`Setting fill for node: ${args.nodeId}`);
       
       // Check if in write mode
-      this.ensureWriteMode();
+      this.ensurePluginConnected();
       
       // Get the design creator from the mode manager
       const designCreator = this.modeManager.getWriteModeBridge();
@@ -910,7 +917,7 @@ export class ToolHandlers {
       this.logger.debug(`Setting stroke for node: ${args.nodeId}`);
       
       // Check if in write mode
-      this.ensureWriteMode();
+      this.ensurePluginConnected();
       
       // Get the design creator from the mode manager
       const designCreator = this.modeManager.getWriteModeBridge();
@@ -942,7 +949,7 @@ export class ToolHandlers {
       this.logger.debug(`Setting effects for node: ${args.nodeId}`);
       
       // Check if in write mode
-      this.ensureWriteMode();
+      this.ensurePluginConnected();
       
       // Get the design creator from the mode manager
       const designCreator = this.modeManager.getWriteModeBridge();
@@ -974,7 +981,7 @@ export class ToolHandlers {
       this.logger.debug(`Smart creating element: ${args.name} (${args.type})`);
       
       // Check if in write mode
-      this.ensureWriteMode();
+      this.ensurePluginConnected();
       
       // Get the design creator from the mode manager
       const designCreator = this.modeManager.getWriteModeBridge();
@@ -1005,7 +1012,7 @@ export class ToolHandlers {
       this.logger.debug('Listing available components');
       
       // Check if in write mode
-      this.ensureWriteMode();
+      this.ensurePluginConnected();
       
       // Get the design creator from the mode manager
       const designCreator = this.modeManager.getWriteModeBridge();
@@ -1026,16 +1033,78 @@ export class ToolHandlers {
       throw error;
     }
   }
-  
+
   /**
-   * Ensure write mode
-   * @throws Error if not in write mode
+   * Update table cell
+   * @param args Update table cell arguments
+   * @returns Update result
    */
-  private ensureWriteMode(): void {
-    if (!this.modeManager.isWriteMode()) {
+  private async updateTableCell(args: UpdateTableCellArgs): Promise<any> {
+    try {
+      this.logger.debug(`Updating table cell at [${args.rowIndex}, ${args.columnIndex}]`);
+
+      // Check if in write mode
+      this.ensurePluginConnected();
+
+      // Get the design creator from the mode manager
+      const designCreator = this.modeManager.getWriteModeBridge();
+
+      // Update table cell
+      await designCreator.updateTableCell(args);
+
+      return {
+        content: [
+          {
+            type: 'text',
+            text: `Updated table cell at row ${args.rowIndex}, column ${args.columnIndex}`,
+          },
+        ],
+      };
+    } catch (error) {
+      this.logger.error(`Error updating table cell at [${args.rowIndex}, ${args.columnIndex}]`, error);
+      throw error;
+    }
+  }
+
+  private async convertToComponent(args: { nodeId: string; name?: string }): Promise<any> {
+    try {
+      this.logger.debug(`Converting node ${args.nodeId} to component`);
+
+      // Check if plugin is connected
+      this.ensurePluginConnected();
+
+      // Get the design creator from the mode manager
+      const designCreator = this.modeManager.getWriteModeBridge();
+
+      // Convert to component via plugin
+      const result = await designCreator.pluginBridge.sendCommand('convert-to-component', {
+        nodeId: args.nodeId,
+        name: args.name
+      });
+
+      return {
+        content: [
+          {
+            type: 'text',
+            text: `Converted node to component "${result.name}" with ID ${result.id} and key ${result.key}`,
+          },
+        ],
+      };
+    } catch (error) {
+      this.logger.error(`Error converting node ${args.nodeId} to component`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Ensure plugin is connected for write operations
+   * @throws Error if plugin is not connected
+   */
+  private ensurePluginConnected(): void {
+    if (!this.modeManager.isPluginConnected()) {
       throw new McpError(
         ErrorCode.InvalidRequest,
-        'This tool requires write mode. Please use the switch_to_write_mode tool first.'
+        'Plugin not connected. Please use switch_to_write_mode first, then start the "Figma MCP Bridge" plugin in Figma.'
       );
     }
   }

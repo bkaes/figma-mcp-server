@@ -17,8 +17,7 @@ import { ComponentUtils } from '../write/component-utils.js';
 import { ConfigManager } from '../core/config.js';
 import { Logger, createLogger } from '../core/logger.js';
 import { ToolHandlers } from './handlers.js';
-import { ALL_TOOLS, READONLY_TOOLS, WRITE_TOOLS } from './tools.js';
-import { FigmaServerMode } from '../core/types.js';
+import { ALL_TOOLS } from './tools.js';
 
 /**
  * MCP Server for the Figma MCP server
@@ -120,12 +119,10 @@ export class FigmaMcpServer {
   private setupRequestHandlers(): void {
     // List tools handler
     this.server.setRequestHandler(ListToolsRequestSchema, async () => {
-      // Get available tools based on current mode
-      const tools = this.modeManager.getCurrentMode() === FigmaServerMode.READONLY
-        ? READONLY_TOOLS
-        : ALL_TOOLS;
-      
-      return { tools };
+      // Always expose all tools - MCP caches tools at connection time,
+      // so we can't dynamically change the list when switching modes.
+      // The handlers will check the current mode and give appropriate errors.
+      return { tools: ALL_TOOLS };
     });
     
     // Call tool handler
@@ -223,16 +220,11 @@ export class FigmaMcpServer {
           throw error;
         }
       } else if (request.method === 'listTools') {
-        // Get available tools based on current mode
-        const tools = this.modeManager.getCurrentMode() === FigmaServerMode.READONLY
-          ? READONLY_TOOLS
-          : ALL_TOOLS;
-        
-        // Return successful response
+        // Return successful response with all tools
         return JSON.stringify({
           jsonrpc: '2.0',
           id: request.id,
-          result: { tools }
+          result: { tools: ALL_TOOLS }
         });
       }
       

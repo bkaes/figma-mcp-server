@@ -34,6 +34,12 @@ export function extractFigmaIds(figmaUrl: string): { fileId: string; nodeId?: st
       if (fileIndex >= 0 && fileIndex + 1 < pathParts.length) {
         fileId = pathParts[fileIndex + 1];
       }
+    } else if (pathParts.includes('board')) {
+      // Format: https://www.figma.com/board/FILE_ID/... (FigJam)
+      const fileIndex = pathParts.indexOf('board');
+      if (fileIndex >= 0 && fileIndex + 1 < pathParts.length) {
+        fileId = pathParts[fileIndex + 1];
+      }
     } else if (pathParts.includes('proto')) {
       // Format: https://www.figma.com/proto/FILE_ID/...
       const fileIndex = pathParts.indexOf('proto');

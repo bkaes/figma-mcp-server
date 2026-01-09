@@ -2,8 +2,8 @@
  * Design Creator for write mode
  * Creates and modifies designs using the Figma plugin
  */
-import { 
-  FigmaFill, 
+import {
+  FigmaFill,
   FigmaTextStyle,
   CreateFrameArgs,
   CreateShapeArgs,
@@ -15,7 +15,8 @@ import {
   SetStrokeArgs,
   SetEffectsArgs,
   SmartCreateElementArgs,
-  DeleteNodeArgs
+  DeleteNodeArgs,
+  UpdateTableCellArgs
 } from '../core/types.js';
 import { PluginBridge } from './plugin-bridge.js';
 import { ConfigManager } from '../core/config.js';
@@ -589,10 +590,39 @@ export class DesignCreator {
       }
       
       this.logger.debug(`Exported node: ${nodeId}`);
-      
+
       return response.result;
     } catch (error) {
       this.logger.error(`Error exporting node: ${nodeId}`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Update table cell
+   * @param args Table cell update arguments
+   * @returns Promise that resolves when the cell is updated
+   */
+  async updateTableCell(args: UpdateTableCellArgs): Promise<void> {
+    try {
+      this.logger.debug(`Updating table cell at [${args.rowIndex}, ${args.columnIndex}]`);
+
+      // Send command to plugin
+      const response = await this.pluginBridge.sendCommand('update-table-cell', {
+        tableId: args.tableId,
+        rowIndex: args.rowIndex,
+        columnIndex: args.columnIndex,
+        text: args.text,
+        fill: args.fill
+      });
+
+      if (!response.success) {
+        throw new Error(response.error || 'Failed to update table cell');
+      }
+
+      this.logger.debug(`Updated table cell at [${args.rowIndex}, ${args.columnIndex}]`);
+    } catch (error) {
+      this.logger.error(`Error updating table cell at [${args.rowIndex}, ${args.columnIndex}]`, error);
       throw error;
     }
   }

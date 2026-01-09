@@ -134,6 +134,21 @@ export const READONLY_TOOLS = [
           type: 'string',
           description: 'Node ID (optional if URL contains node-id)',
         },
+        maxDepth: {
+          type: 'number',
+          description: 'Maximum depth to traverse the node tree (default: unlimited). Use 1 for top-level only, 2 for top-level and their children, etc.',
+        },
+        nodeTypes: {
+          type: 'array',
+          items: {
+            type: 'string'
+          },
+          description: 'Filter to only include specific node types (e.g., ["TABLE", "STICKY"]). If not specified, all types are included.',
+        },
+        limit: {
+          type: 'number',
+          description: 'Maximum number of components to return (default: unlimited)',
+        },
       },
       required: ['figmaUrl'],
     },
@@ -169,23 +184,28 @@ export const READONLY_TOOLS = [
 ];
 
 /**
+ * Switch to write mode tool - exported separately so it can be included in readonly mode
+ */
+export const SWITCH_TO_WRITE_MODE_TOOL = {
+  name: FigmaTool.SWITCH_TO_WRITE_MODE,
+  description: 'Switch to write mode to create or update designs',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      prompt: {
+        type: 'string',
+        description: 'Custom prompt to show the user',
+      },
+    },
+    required: [],
+  },
+};
+
+/**
  * Tool definitions for write mode
  */
 export const WRITE_TOOLS = [
-  {
-    name: FigmaTool.SWITCH_TO_WRITE_MODE,
-    description: 'Switch to write mode to create or update designs',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        prompt: {
-          type: 'string',
-          description: 'Custom prompt to show the user',
-        },
-      },
-      required: [],
-    },
-  },
+  SWITCH_TO_WRITE_MODE_TOOL,
   {
     name: FigmaTool.CREATE_FRAME,
     description: 'Create a new frame/artboard in a Figma file',
@@ -528,6 +548,54 @@ export const WRITE_TOOLS = [
       type: 'object',
       properties: {},
       required: [],
+    },
+  },
+  {
+    name: FigmaTool.UPDATE_TABLE_CELL,
+    description: 'Update a cell in a FigJam table',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        tableId: {
+          type: 'string',
+          description: 'ID of the table node',
+        },
+        rowIndex: {
+          type: 'number',
+          description: 'Row index (0-based)',
+        },
+        columnIndex: {
+          type: 'number',
+          description: 'Column index (0-based)',
+        },
+        text: {
+          type: 'string',
+          description: 'Text content for the cell',
+        },
+        fill: {
+          type: 'object',
+          description: 'Optional fill properties for the cell',
+        },
+      },
+      required: ['tableId', 'rowIndex', 'columnIndex'],
+    },
+  },
+  {
+    name: FigmaTool.CONVERT_TO_COMPONENT,
+    description: 'Convert an existing frame or shape to a reusable component, preserving all styles and children',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        nodeId: {
+          type: 'string',
+          description: 'ID of the node to convert to a component',
+        },
+        name: {
+          type: 'string',
+          description: 'Optional new name for the component',
+        },
+      },
+      required: ['nodeId'],
     },
   },
 ];

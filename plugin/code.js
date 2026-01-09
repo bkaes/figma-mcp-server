@@ -54,6 +54,10 @@ function processCommand(command) {
         return handleExportNode(command);
       case 'list-components':
         return handleListComponents(command);
+      case 'update-table-cell':
+        return handleUpdateTableCell(command);
+      case 'convert-to-component':
+        return handleConvertToComponent(command);
       default:
         throw new Error(`Unknown command: ${command.command}`);
     }
@@ -292,50 +296,93 @@ async function handleCreateComponent(command) {
 }
 
 async function handleCreateInstance(command) {
-  const { params } = command;
-  
-  // Find the main component by key
-  const component = figma.getComponentByKey(params.componentKey);
-  if (!component) {
-    throw new Error(`Component not found with key: ${params.componentKey}`);
+  try {
+    const { params } = command;
+
+    // Find the main component by key
+    // Try importComponentByKeyAsync for library components (async)
+    // or getNodeById for local components
+    console.log('Looking for component with key:', params.componentKey);
+
+    let component = null;
+
+    // First try to import from library (works for published library components)
+    try {
+      component = await figma.importComponentByKeyAsync(params.componentKey);
+      console.log('Imported component from library:', component.name);
+    } catch (importError) {
+      console.log('Could not import from library, trying local lookup:', importError.message);
+
+      // Fallback: search for local components by key
+      const findComponentByKey = (node) => {
+        if (node.type === 'COMPONENT' && node.key === params.componentKey) {
+          return node;
+        }
+        if ('children' in node) {
+          for (const child of node.children) {
+            const found = findComponentByKey(child);
+            if (found) return found;
+          }
+        }
+        return null;
+      };
+
+      for (const page of figma.root.children) {
+        component = findComponentByKey(page);
+        if (component) break;
+      }
+    }
+
+    if (!component) {
+      throw new Error(`Component not found with key: ${params.componentKey}. Make sure the library is published and enabled in this file.`);
+    }
+
+    console.log('Found component:', component.name);
+
+    // Create an instance
+    const instance = component.createInstance();
+
+    // Set basic properties
+    instance.x = params.x || 0;
+    instance.y = params.y || 0;
+    instance.name = params.name || 'Instance';
+
+    // Set scale if provided
+    if (params.scaleX !== undefined || params.scaleY !== undefined) {
+      const scaleX = params.scaleX !== undefined ? params.scaleX : 1;
+      const scaleY = params.scaleY !== undefined ? params.scaleY : 1;
+      instance.rescale(scaleX, scaleY);
+    }
+
+    // Add to page or parent
+    const parent = params.parentId
+      ? figma.getNodeById(params.parentId)
+      : figma.currentPage;
+
+    if (!parent) {
+      throw new Error(`Parent node not found: ${params.parentId}`);
+    }
+
+    if (parent.type === 'PAGE' || parent.type === 'FRAME' || parent.type === 'GROUP') {
+      parent.appendChild(instance);
+    } else {
+      throw new Error(`Cannot append to node type: ${parent.type}`);
+    }
+
+    // Send success response with node ID
+    sendResponse({
+      id: command.id,
+      success: true,
+      result: { id: instance.id }
+    });
+  } catch (error) {
+    console.error('Error in handleCreateInstance:', error);
+    sendResponse({
+      id: command.id,
+      success: false,
+      error: error.message || 'Unknown error creating component instance'
+    });
   }
-  
-  // Create an instance
-  const instance = component.createInstance();
-  
-  // Set basic properties
-  instance.x = params.x || 0;
-  instance.y = params.y || 0;
-  instance.name = params.name || 'Instance';
-  
-  // Set scale if provided
-  if (params.scaleX !== undefined || params.scaleY !== undefined) {
-    const scaleX = params.scaleX !== undefined ? params.scaleX : 1;
-    const scaleY = params.scaleY !== undefined ? params.scaleY : 1;
-    instance.rescale(scaleX, scaleY);
-  }
-  
-  // Add to page or parent
-  const parent = params.parentId 
-    ? figma.getNodeById(params.parentId) 
-    : figma.currentPage;
-  
-  if (!parent) {
-    throw new Error(`Parent node not found: ${params.parentId}`);
-  }
-  
-  if (parent.type === 'PAGE' || parent.type === 'FRAME' || parent.type === 'GROUP') {
-    parent.appendChild(instance);
-  } else {
-    throw new Error(`Cannot append to node type: ${parent.type}`);
-  }
-  
-  // Send success response with node ID
-  sendResponse({
-    id: command.id,
-    success: true,
-    result: { id: instance.id }
-  });
 }
 
 async function handleSetFill(command) {
@@ -549,6 +596,106 @@ async function handleListComponents(command) {
     success: true,
     result: components
   });
+}
+
+async function handleUpdateTableCell(command) {
+  const { params } = command;
+
+  try {
+    // Get the table node
+    const table = figma.getNodeById(params.tableId);
+    if (!table) {
+      throw new Error(`Table node not found: ${params.tableId}`);
+    }
+
+    if (table.type !== 'TABLE') {
+      throw new Error(`Node is not a table: ${table.type}`);
+    }
+
+    // Get the cell at the specified position
+    const cell = table.cellAt(params.rowIndex, params.columnIndex);
+    if (!cell) {
+      throw new Error(`Cell not found at row ${params.rowIndex}, column ${params.columnIndex}`);
+    }
+
+    // Update cell text if provided
+    if (params.text !== undefined) {
+      // Load default font
+      await figma.loadFontAsync({ family: "Inter", style: "Regular" });
+
+      // Set the cell text
+      cell.text.characters = params.text;
+    }
+
+    // Update cell fill if provided
+    if (params.fill) {
+      applyFill(cell, params.fill);
+    }
+
+    // Send success response
+    sendResponse({
+      id: command.id,
+      success: true,
+      result: {
+        tableId: table.id,
+        cellId: cell.id,
+        rowIndex: params.rowIndex,
+        columnIndex: params.columnIndex
+      }
+    });
+  } catch (error) {
+    console.error('Error in handleUpdateTableCell:', error);
+    sendResponse({
+      id: command.id,
+      success: false,
+      error: error.message || 'Unknown error'
+    });
+  }
+}
+
+async function handleConvertToComponent(command) {
+  try {
+    const { params } = command;
+
+    // Get the node to convert
+    const node = figma.getNodeById(params.nodeId);
+    if (!node) {
+      throw new Error(`Node not found: ${params.nodeId}`);
+    }
+
+    // Check if node can be converted to component
+    if (node.type !== 'FRAME' && node.type !== 'GROUP' && node.type !== 'RECTANGLE' && node.type !== 'ELLIPSE') {
+      throw new Error(`Cannot convert node type to component: ${node.type}. Must be FRAME, GROUP, or shape.`);
+    }
+
+    // Convert to component using Figma's API
+    const component = figma.createComponentFromNode(node);
+
+    // Optionally rename if provided
+    if (params.name) {
+      component.name = params.name;
+    }
+
+    console.log('Converted to component:', component.name, component.key);
+
+    // Send success response
+    sendResponse({
+      id: command.id,
+      success: true,
+      result: {
+        id: component.id,
+        key: component.key,
+        name: component.name
+      }
+    });
+  } catch (error) {
+    console.error('Error in handleConvertToComponent:', error);
+    sendResponse({
+      id: command.id,
+      success: false,
+      error: error.message || 'Unknown error converting to component'
+    });
+  }
 }
 
 // Helper functions
