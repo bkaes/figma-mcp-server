@@ -506,4 +506,12 @@ export enum FigmaTool {
   LIST_AVAILABLE_COMPONENTS = 'list_available_components',
   UPDATE_TABLE_CELL = 'update_table_cell',
   CONVERT_TO_COMPONENT = 'convert_to_component',
+
+  // Semantic abstraction layer tools
+  SEMANTIC_CREATE_CONTAINER = 'semantic_create_container',
+  SEMANTIC_CREATE_CARD = 'semantic_create_card',
+  SEMANTIC_CREATE_HEADING = 'semantic_create_heading',
+  SEMANTIC_CREATE_TEXT = 'semantic_create_text',
+  SEMANTIC_CREATE_BUTTON = 'semantic_create_button',
+  SEMANTIC_ADD_CHILD = 'semantic_add_child',
 }

@@ -2,6 +2,169 @@
 // This code runs in the Figma client and provides a WebSocket bridge
 // to the MCP server for executing Figma Plugin API commands
 
+// ============================================
+// DESIGN TOKENS - Semantic Abstraction Layer
+// ============================================
+const DesignTokens = {
+  colors: {
+    // Brand
+    primary: { r: 0.388, g: 0.4, b: 0.945, a: 1 },
+    primaryHover: { r: 0.318, g: 0.333, b: 0.906, a: 1 },
+    primaryLight: { r: 0.933, g: 0.937, b: 0.988, a: 1 },
+    secondary: { r: 0.392, g: 0.867, b: 0.816, a: 1 },
+    secondaryHover: { r: 0.318, g: 0.784, b: 0.729, a: 1 },
+    secondaryLight: { r: 0.902, g: 0.976, b: 0.965, a: 1 },
+    // Semantic
+    success: { r: 0.133, g: 0.773, b: 0.369, a: 1 },
+    successLight: { r: 0.863, g: 0.988, b: 0.902, a: 1 },
+    warning: { r: 0.961, g: 0.62, b: 0.043, a: 1 },
+    warningLight: { r: 1, g: 0.976, b: 0.922, a: 1 },
+    error: { r: 0.937, g: 0.267, b: 0.267, a: 1 },
+    errorLight: { r: 0.996, g: 0.929, b: 0.929, a: 1 },
+    info: { r: 0.231, g: 0.51, b: 0.965, a: 1 },
+    infoLight: { r: 0.937, g: 0.961, b: 1, a: 1 },
+    // Neutrals
+    white: { r: 1, g: 1, b: 1, a: 1 },
+    black: { r: 0, g: 0, b: 0, a: 1 },
+    gray50: { r: 0.976, g: 0.976, b: 0.98, a: 1 },
+    gray100: { r: 0.945, g: 0.949, b: 0.961, a: 1 },
+    gray200: { r: 0.894, g: 0.902, b: 0.922, a: 1 },
+    gray300: { r: 0.82, g: 0.831, b: 0.863, a: 1 },
+    gray400: { r: 0.62, g: 0.639, b: 0.69, a: 1 },
+    gray500: { r: 0.439, g: 0.463, b: 0.529, a: 1 },
+    gray600: { r: 0.29, g: 0.31, b: 0.373, a: 1 },
+    gray700: { r: 0.196, g: 0.216, b: 0.275, a: 1 },
+    gray800: { r: 0.122, g: 0.137, b: 0.184, a: 1 },
+    gray900: { r: 0.071, g: 0.078, b: 0.114, a: 1 },
+    // Surfaces
+    surface: { r: 1, g: 1, b: 1, a: 1 },
+    surfaceSecondary: { r: 0.976, g: 0.976, b: 0.98, a: 1 },
+    surfaceElevated: { r: 1, g: 1, b: 1, a: 1 },
+    background: { r: 0.945, g: 0.949, b: 0.961, a: 1 },
+    // Text
+    textPrimary: { r: 0.122, g: 0.137, b: 0.184, a: 1 },
+    textSecondary: { r: 0.439, g: 0.463, b: 0.529, a: 1 },
+    textMuted: { r: 0.62, g: 0.639, b: 0.69, a: 1 },
+    textOnPrimary: { r: 1, g: 1, b: 1, a: 1 },
+    textOnDark: { r: 1, g: 1, b: 1, a: 1 },
+    // Border
+    border: { r: 0.894, g: 0.902, b: 0.922, a: 1 },
+    borderFocus: { r: 0.388, g: 0.4, b: 0.945, a: 1 },
+    borderError: { r: 0.937, g: 0.267, b: 0.267, a: 1 },
+    // Transparent
+    transparent: { r: 0, g: 0, b: 0, a: 0 },
+    overlay: { r: 0, g: 0, b: 0, a: 0.5 },
+  },
+  spacing: {
+    none: 0, xs: 4, sm: 8, md: 16, lg: 24, xl: 32, '2xl': 48, '3xl': 64, '4xl': 96,
+  },
+  radius: {
+    none: 0, sm: 4, md: 8, lg: 12, xl: 16, '2xl': 24, full: 9999,
+  },
+  typography: {
+    h1: { fontFamily: 'Inter', fontStyle: 'Bold', fontSize: 48, lineHeight: 1.2 },
+    h2: { fontFamily: 'Inter', fontStyle: 'Bold', fontSize: 36, lineHeight: 1.25 },
+    h3: { fontFamily: 'Inter', fontStyle: 'SemiBold', fontSize: 28, lineHeight: 1.3 },
+    h4: { fontFamily: 'Inter', fontStyle: 'SemiBold', fontSize: 24, lineHeight: 1.35 },
+    h5: { fontFamily: 'Inter', fontStyle: 'SemiBold', fontSize: 20, lineHeight: 1.4 },
+    h6: { fontFamily: 'Inter', fontStyle: 'SemiBold', fontSize: 18, lineHeight: 1.4 },
+    bodyLg: { fontFamily: 'Inter', fontStyle: 'Regular', fontSize: 18, lineHeight: 1.6 },
+    bodyMd: { fontFamily: 'Inter', fontStyle: 'Regular', fontSize: 16, lineHeight: 1.6 },
+    bodySm: { fontFamily: 'Inter', fontStyle: 'Regular', fontSize: 14, lineHeight: 1.5 },
+    bodyXs: { fontFamily: 'Inter', fontStyle: 'Regular', fontSize: 12, lineHeight: 1.5 },
+    label: { fontFamily: 'Inter', fontStyle: 'Medium', fontSize: 14, lineHeight: 1.4 },
+    labelSm: { fontFamily: 'Inter', fontStyle: 'Medium', fontSize: 12, lineHeight: 1.4 },
+    button: { fontFamily: 'Inter', fontStyle: 'SemiBold', fontSize: 14, lineHeight: 1 },
+    buttonSm: { fontFamily: 'Inter', fontStyle: 'SemiBold', fontSize: 12, lineHeight: 1 },
+    buttonLg: { fontFamily: 'Inter', fontStyle: 'SemiBold', fontSize: 16, lineHeight: 1 },
+    caption: { fontFamily: 'Inter', fontStyle: 'Regular', fontSize: 12, lineHeight: 1.4 },
+    overline: { fontFamily: 'Inter', fontStyle: 'SemiBold', fontSize: 10, lineHeight: 1.4, letterSpacing: 0.1 },
+  },
+  shadows: {
+    none: [],
+    sm: [{ type: 'DROP_SHADOW', color: { r: 0, g: 0, b: 0, a: 0.05 }, offset: { x: 0, y: 1 }, radius: 2, spread: 0, visible: true, blendMode: 'NORMAL' }],
+    md: [
+      { type: 'DROP_SHADOW', color: { r: 0, g: 0, b: 0, a: 0.1 }, offset: { x: 0, y: 4 }, radius: 6, spread: -1, visible: true, blendMode: 'NORMAL' },
+      { type: 'DROP_SHADOW', color: { r: 0, g: 0, b: 0, a: 0.06 }, offset: { x: 0, y: 2 }, radius: 4, spread: 0, visible: true, blendMode: 'NORMAL' }
+    ],
+    lg: [
+      { type: 'DROP_SHADOW', color: { r: 0, g: 0, b: 0, a: 0.1 }, offset: { x: 0, y: 10 }, radius: 15, spread: -3, visible: true, blendMode: 'NORMAL' },
+      { type: 'DROP_SHADOW', color: { r: 0, g: 0, b: 0, a: 0.05 }, offset: { x: 0, y: 4 }, radius: 6, spread: 0, visible: true, blendMode: 'NORMAL' }
+    ],
+    xl: [
+      { type: 'DROP_SHADOW', color: { r: 0, g: 0, b: 0, a: 0.1 }, offset: { x: 0, y: 20 }, radius: 25, spread: -5, visible: true, blendMode: 'NORMAL' },
+      { type: 'DROP_SHADOW', color: { r: 0, g: 0, b: 0, a: 0.04 }, offset: { x: 0, y: 8 }, radius: 10, spread: 0, visible: true, blendMode: 'NORMAL' }
+    ],
+    inner: [{ type: 'INNER_SHADOW', color: { r: 0, g: 0, b: 0, a: 0.06 }, offset: { x: 0, y: 2 }, radius: 4, spread: 0, visible: true, blendMode: 'NORMAL' }],
+  },
+  sizes: {
+    button: {
+      sm: { height: 32, paddingX: 12, paddingY: 6, typography: 'buttonSm' },
+      md: { height: 40, paddingX: 16, paddingY: 8, typography: 'button' },
+      lg: { height: 48, paddingX: 20, paddingY: 12, typography: 'buttonLg' },
+    },
+  },
+};
+
+// Token resolution functions
+function resolveColor(tokenName) {
+  if (!tokenName) return null;
+  if (typeof tokenName === 'object' && 'r' in tokenName) return tokenName;
+  return DesignTokens.colors[tokenName] || DesignTokens.colors.gray500;
+}
+
+function resolveSpacing(tokenName) {
+  if (tokenName === undefined || tokenName === null) return 0;
+  if (typeof tokenName === 'number') return tokenName;
+  return DesignTokens.spacing[tokenName] !== undefined ? DesignTokens.spacing[tokenName] : DesignTokens.spacing.md;
+}
+
+function resolveRadius(tokenName) {
+  if (tokenName === undefined || tokenName === null) return 0;
+  if (typeof tokenName === 'number') return tokenName;
+  return DesignTokens.radius[tokenName] !== undefined ? DesignTokens.radius[tokenName] : DesignTokens.radius.md;
+}
+
+function resolveTypography(tokenName) {
+  return DesignTokens.typography[tokenName] || DesignTokens.typography.bodyMd;
+}
+
+function resolveShadows(tokenName) {
+  if (!tokenName || tokenName === 'none') return [];
+  return DesignTokens.shadows[tokenName] || [];
+}
+
+function resolvePadding(padding) {
+  if (!padding) return { top: 0, right: 0, bottom: 0, left: 0 };
+  if (typeof padding === 'string') {
+    const value = resolveSpacing(padding);
+    return { top: value, right: value, bottom: value, left: value };
+  }
+  if (typeof padding === 'object') {
+    if ('x' in padding || 'y' in padding) {
+      return {
+        top: resolveSpacing(padding.y || 'none'),
+        right: resolveSpacing(padding.x || 'none'),
+        bottom: resolveSpacing(padding.y || 'none'),
+        left: resolveSpacing(padding.x || 'none')
+      };
+    }
+    return {
+      top: resolveSpacing(padding.top || 'none'),
+      right: resolveSpacing(padding.right || 'none'),
+      bottom: resolveSpacing(padding.bottom || 'none'),
+      left: resolveSpacing(padding.left || 'none')
+    };
+  }
+  return { top: 0, right: 0, bottom: 0, left: 0 };
+}
+
+function createSolidFill(colorToken) {
+  const color = resolveColor(colorToken);
+  if (!color) return [];
+  return [{ type: 'SOLID', color: { r: color.r, g: color.g, b: color.b }, opacity: color.a !== undefined ? color.a : 1 }];
+}
+
 // Command queue for tracking in-flight commands
 const pendingCommands = new Map();
 let isConnected = false;
@@ -58,6 +221,19 @@ function processCommand(command) {
         return handleUpdateTableCell(command);
       case 'convert-to-component':
         return handleConvertToComponent(command);
+      // Semantic abstraction layer commands
+      case 'semantic-create-container':
+        return handleSemanticCreateContainer(command);
+      case 'semantic-create-card':
+        return handleSemanticCreateCard(command);
+      case 'semantic-create-heading':
+        return handleSemanticCreateHeading(command);
+      case 'semantic-create-text':
+        return handleSemanticCreateText(command);
+      case 'semantic-create-button':
+        return handleSemanticCreateButton(command);
+      case 'semantic-add-child':
+        return handleSemanticAddChild(command);
       default:
         throw new Error(`Unknown command: ${command.command}`);
     }
@@ -694,6 +870,470 @@ async function handleConvertToComponent(command) {
       id: command.id,
       success: false,
       error: error.message || 'Unknown error converting to component'
+    });
+  }
+}
+
+// ============================================
+// SEMANTIC COMMAND HANDLERS
+// ============================================
+
+async function handleSemanticCreateContainer(command) {
+  try {
+    const { params } = command;
+    const frame = figma.createFrame();
+    frame.name = params.name || 'Container';
+
+    // Auto-layout setup
+    frame.layoutMode = params.direction === 'row' ? 'HORIZONTAL' : 'VERTICAL';
+    frame.layoutWrap = params.wrap ? 'WRAP' : 'NO_WRAP';
+    frame.itemSpacing = resolveSpacing(params.gap || 'md');
+
+    // Alignment
+    const alignMap = { start: 'MIN', center: 'CENTER', end: 'MAX', stretch: 'MIN' };
+    const counterAlignMap = { start: 'MIN', center: 'CENTER', end: 'MAX', stretch: 'STRETCH' };
+    frame.primaryAxisAlignItems = alignMap[params.justifyContent || 'start'];
+    frame.counterAxisAlignItems = counterAlignMap[params.alignItems || 'stretch'];
+
+    // Padding
+    const padding = resolvePadding(params.padding || 'none');
+    frame.paddingTop = padding.top;
+    frame.paddingRight = padding.right;
+    frame.paddingBottom = padding.bottom;
+    frame.paddingLeft = padding.left;
+
+    // Sizing
+    if (params.width === 'fill') {
+      frame.layoutSizingHorizontal = 'FILL';
+    } else if (params.width === 'hug' || !params.width) {
+      frame.layoutSizingHorizontal = 'HUG';
+    } else if (typeof params.width === 'number') {
+      frame.layoutSizingHorizontal = 'FIXED';
+      frame.resize(params.width, frame.height);
+    }
+
+    if (params.height === 'fill') {
+      frame.layoutSizingVertical = 'FILL';
+    } else if (params.height === 'hug' || !params.height) {
+      frame.layoutSizingVertical = 'HUG';
+    } else if (typeof params.height === 'number') {
+      frame.layoutSizingVertical = 'FIXED';
+      frame.resize(frame.width, params.height);
+    }
+
+    // Min/max constraints
+    if (params.minWidth) frame.minWidth = params.minWidth;
+    if (params.maxWidth) frame.maxWidth = params.maxWidth;
+    if (params.minHeight) frame.minHeight = params.minHeight;
+    if (params.maxHeight) frame.maxHeight = params.maxHeight;
+
+    // Background
+    if (params.background && params.background !== 'transparent') {
+      frame.fills = createSolidFill(params.background);
+    } else {
+      frame.fills = [];
+    }
+
+    // Border radius
+    frame.cornerRadius = resolveRadius(params.radius || 'none');
+
+    // Shadow
+    frame.effects = resolveShadows(params.shadow || 'none');
+
+    // Border
+    if (params.border && params.border.color) {
+      const borderColor = resolveColor(params.border.color);
+      frame.strokes = [{ type: 'SOLID', color: { r: borderColor.r, g: borderColor.g, b: borderColor.b }, opacity: borderColor.a || 1 }];
+      frame.strokeWeight = params.border.width || 1;
+    }
+
+    // Position
+    if (params.x !== undefined) frame.x = params.x;
+    if (params.y !== undefined) frame.y = params.y;
+
+    // Parent
+    if (params.parentId) {
+      const parent = figma.getNodeById(params.parentId);
+      if (parent && 'appendChild' in parent) {
+        parent.appendChild(frame);
+      }
+    } else {
+      figma.currentPage.appendChild(frame);
+    }
+
+    sendResponse({
+      id: command.id,
+      success: true,
+      result: { id: frame.id, name: frame.name }
+    });
+  } catch (error) {
+    console.error('Error in handleSemanticCreateContainer:', error);
+    sendResponse({
+      id: command.id,
+      success: false,
+      error: error.message || 'Unknown error'
+    });
+  }
+}
+
+async function handleSemanticCreateCard(command) {
+  try {
+    const { params } = command;
+    const card = figma.createFrame();
+    card.name = params.name || 'Card';
+
+    // Card variant styles
+    const variants = {
+      elevated: { background: 'surface', shadow: 'md', border: null },
+      outlined: { background: 'surface', shadow: 'none', border: { color: 'border', width: 1 } },
+      filled: { background: 'surfaceSecondary', shadow: 'none', border: null }
+    };
+    const variant = variants[params.variant || 'elevated'];
+
+    // Padding mapping
+    const paddingMap = { sm: 'md', md: 'lg', lg: 'xl', xl: '2xl' };
+    const padding = resolvePadding(paddingMap[params.padding || 'lg']);
+
+    // Auto-layout setup
+    card.layoutMode = 'VERTICAL';
+    card.primaryAxisAlignItems = 'MIN';
+    card.counterAxisAlignItems = 'STRETCH';
+    card.itemSpacing = resolveSpacing(params.gap || 'md');
+    card.paddingTop = padding.top;
+    card.paddingRight = padding.right;
+    card.paddingBottom = padding.bottom;
+    card.paddingLeft = padding.left;
+
+    // Sizing
+    if (params.width === 'fill') {
+      card.layoutSizingHorizontal = 'FILL';
+    } else if (typeof params.width === 'number') {
+      card.layoutSizingHorizontal = 'FIXED';
+      card.resize(params.width, card.height);
+    } else {
+      card.layoutSizingHorizontal = 'HUG';
+    }
+
+    if (params.height === 'fill') {
+      card.layoutSizingVertical = 'FILL';
+    } else if (typeof params.height === 'number') {
+      card.layoutSizingVertical = 'FIXED';
+      card.resize(card.width, params.height);
+    } else {
+      card.layoutSizingVertical = 'HUG';
+    }
+
+    // Appearance
+    card.fills = createSolidFill(variant.background);
+    card.cornerRadius = resolveRadius('lg');
+    card.effects = resolveShadows(variant.shadow);
+
+    if (variant.border) {
+      const borderColor = resolveColor(variant.border.color);
+      card.strokes = [{ type: 'SOLID', color: { r: borderColor.r, g: borderColor.g, b: borderColor.b }, opacity: borderColor.a || 1 }];
+      card.strokeWeight = variant.border.width;
+    }
+
+    // Position
+    if (params.x !== undefined) card.x = params.x;
+    if (params.y !== undefined) card.y = params.y;
+
+    // Parent
+    if (params.parentId) {
+      const parent = figma.getNodeById(params.parentId);
+      if (parent && 'appendChild' in parent) {
+        parent.appendChild(card);
+      }
+    } else {
+      figma.currentPage.appendChild(card);
+    }
+
+    sendResponse({
+      id: command.id,
+      success: true,
+      result: { id: card.id, name: card.name }
+    });
+  } catch (error) {
+    console.error('Error in handleSemanticCreateCard:', error);
+    sendResponse({
+      id: command.id,
+      success: false,
+      error: error.message || 'Unknown error'
+    });
+  }
+}
+
+async function handleSemanticCreateHeading(command) {
+  try {
+    const { params } = command;
+    const text = figma.createText();
+
+    // Typography based on level
+    const levelMap = { 1: 'h1', 2: 'h2', 3: 'h3', 4: 'h4', 5: 'h5', 6: 'h6' };
+    const typo = resolveTypography(levelMap[params.level || 2]);
+
+    // Load font
+    await figma.loadFontAsync({ family: typo.fontFamily, style: typo.fontStyle });
+    text.fontName = { family: typo.fontFamily, style: typo.fontStyle };
+    text.fontSize = typo.fontSize;
+    text.lineHeight = { value: typo.lineHeight * typo.fontSize, unit: 'PIXELS' };
+    text.characters = params.text || '';
+
+    // Color
+    const textColor = resolveColor(params.color || 'textPrimary');
+    text.fills = [{ type: 'SOLID', color: { r: textColor.r, g: textColor.g, b: textColor.b }, opacity: textColor.a || 1 }];
+
+    // Alignment
+    const alignMap = { left: 'LEFT', center: 'CENTER', right: 'RIGHT' };
+    text.textAlignHorizontal = alignMap[params.align || 'left'];
+
+    // Sizing
+    if (params.width === 'fill') {
+      text.layoutSizingHorizontal = 'FILL';
+    } else if (typeof params.width === 'number') {
+      text.layoutSizingHorizontal = 'FIXED';
+      text.resize(params.width, text.height);
+      text.textAutoResize = 'HEIGHT';
+    } else {
+      text.layoutSizingHorizontal = 'HUG';
+    }
+    text.layoutSizingVertical = 'HUG';
+
+    // Parent
+    if (params.parentId) {
+      const parent = figma.getNodeById(params.parentId);
+      if (parent && 'appendChild' in parent) {
+        parent.appendChild(text);
+      }
+    } else {
+      figma.currentPage.appendChild(text);
+    }
+
+    sendResponse({
+      id: command.id,
+      success: true,
+      result: { id: text.id, name: text.name }
+    });
+  } catch (error) {
+    console.error('Error in handleSemanticCreateHeading:', error);
+    sendResponse({
+      id: command.id,
+      success: false,
+      error: error.message || 'Unknown error'
+    });
+  }
+}
+
+async function handleSemanticCreateText(command) {
+  try {
+    const { params } = command;
+    const text = figma.createText();
+
+    // Typography based on variant
+    const typo = resolveTypography(params.variant || 'bodyMd');
+
+    // Load font
+    await figma.loadFontAsync({ family: typo.fontFamily, style: typo.fontStyle });
+    text.fontName = { family: typo.fontFamily, style: typo.fontStyle };
+    text.fontSize = typo.fontSize;
+    text.lineHeight = { value: typo.lineHeight * typo.fontSize, unit: 'PIXELS' };
+    text.characters = params.text || '';
+
+    // Color
+    const textColor = resolveColor(params.color || 'textPrimary');
+    text.fills = [{ type: 'SOLID', color: { r: textColor.r, g: textColor.g, b: textColor.b }, opacity: textColor.a || 1 }];
+
+    // Alignment
+    const alignMap = { left: 'LEFT', center: 'CENTER', right: 'RIGHT' };
+    text.textAlignHorizontal = alignMap[params.align || 'left'];
+
+    // Sizing
+    if (params.width === 'fill') {
+      text.layoutSizingHorizontal = 'FILL';
+    } else if (typeof params.width === 'number') {
+      text.layoutSizingHorizontal = 'FIXED';
+      text.resize(params.width, text.height);
+      text.textAutoResize = 'HEIGHT';
+    } else {
+      text.layoutSizingHorizontal = 'HUG';
+    }
+    text.layoutSizingVertical = 'HUG';
+
+    // Parent
+    if (params.parentId) {
+      const parent = figma.getNodeById(params.parentId);
+      if (parent && 'appendChild' in parent) {
+        parent.appendChild(text);
+      }
+    } else {
+      figma.currentPage.appendChild(text);
+    }
+
+    sendResponse({
+      id: command.id,
+      success: true,
+      result: { id: text.id, name: text.name }
+    });
+  } catch (error) {
+    console.error('Error in handleSemanticCreateText:', error);
+    sendResponse({
+      id: command.id,
+      success: false,
+      error: error.message || 'Unknown error'
+    });
+  }
+}
+
+async function handleSemanticCreateButton(command) {
+  try {
+    const { params } = command;
+    const button = figma.createFrame();
+    button.name = params.label || 'Button';
+
+    // Size presets
+    const sizePresets = {
+      sm: { height: 32, paddingX: 12, paddingY: 6, typography: 'buttonSm' },
+      md: { height: 40, paddingX: 16, paddingY: 8, typography: 'button' },
+      lg: { height: 48, paddingX: 20, paddingY: 12, typography: 'buttonLg' }
+    };
+    const size = sizePresets[params.size || 'md'];
+
+    // Variant styles
+    const variants = {
+      primary: { background: 'primary', textColor: 'textOnPrimary', border: null },
+      secondary: { background: 'secondary', textColor: 'textOnPrimary', border: null },
+      outline: { background: 'transparent', textColor: 'primary', border: { color: 'primary', width: 1 } },
+      ghost: { background: 'transparent', textColor: 'primary', border: null },
+      danger: { background: 'error', textColor: 'textOnPrimary', border: null }
+    };
+    const variant = variants[params.variant || 'primary'];
+
+    // Auto-layout setup
+    button.layoutMode = 'HORIZONTAL';
+    button.primaryAxisAlignItems = 'CENTER';
+    button.counterAxisAlignItems = 'CENTER';
+    button.paddingLeft = size.paddingX;
+    button.paddingRight = size.paddingX;
+    button.paddingTop = size.paddingY;
+    button.paddingBottom = size.paddingY;
+    button.itemSpacing = 8;
+
+    // Sizing
+    if (params.fullWidth) {
+      button.layoutSizingHorizontal = 'FILL';
+    } else {
+      button.layoutSizingHorizontal = 'HUG';
+    }
+    button.layoutSizingVertical = 'HUG';
+    button.minHeight = size.height;
+
+    // Background
+    if (variant.background !== 'transparent') {
+      button.fills = createSolidFill(variant.background);
+    } else {
+      button.fills = [];
+    }
+
+    // Border radius
+    button.cornerRadius = resolveRadius('md');
+
+    // Border
+    if (variant.border) {
+      const borderColor = resolveColor(variant.border.color);
+      button.strokes = [{ type: 'SOLID', color: { r: borderColor.r, g: borderColor.g, b: borderColor.b }, opacity: borderColor.a || 1 }];
+      button.strokeWeight = variant.border.width;
+    }
+
+    // Disabled state
+    if (params.disabled) {
+      button.opacity = 0.5;
+    }
+
+    // Create label text
+    const typo = resolveTypography(size.typography);
+    const labelText = figma.createText();
+    await figma.loadFontAsync({ family: typo.fontFamily, style: typo.fontStyle });
+    labelText.fontName = { family: typo.fontFamily, style: typo.fontStyle };
+    labelText.fontSize = typo.fontSize;
+    labelText.characters = params.label || 'Button';
+
+    const textColor = resolveColor(variant.textColor);
+    labelText.fills = [{ type: 'SOLID', color: { r: textColor.r, g: textColor.g, b: textColor.b }, opacity: textColor.a || 1 }];
+    labelText.layoutSizingHorizontal = 'HUG';
+    labelText.layoutSizingVertical = 'HUG';
+
+    button.appendChild(labelText);
+
+    // Position
+    if (params.x !== undefined) button.x = params.x;
+    if (params.y !== undefined) button.y = params.y;
+
+    // Parent
+    if (params.parentId) {
+      const parent = figma.getNodeById(params.parentId);
+      if (parent && 'appendChild' in parent) {
+        parent.appendChild(button);
+      }
+    } else {
+      figma.currentPage.appendChild(button);
+    }
+
+    sendResponse({
+      id: command.id,
+      success: true,
+      result: { id: button.id, name: button.name }
+    });
+  } catch (error) {
+    console.error('Error in handleSemanticCreateButton:', error);
+    sendResponse({
+      id: command.id,
+      success: false,
+      error: error.message || 'Unknown error'
+    });
+  }
+}
+
+async function handleSemanticAddChild(command) {
+  try {
+    const { params } = command;
+
+    const parent = figma.getNodeById(params.parentId);
+    if (!parent) {
+      throw new Error(`Parent node not found: ${params.parentId}`);
+    }
+
+    const child = figma.getNodeById(params.childId);
+    if (!child) {
+      throw new Error(`Child node not found: ${params.childId}`);
+    }
+
+    if (!('appendChild' in parent)) {
+      throw new Error(`Parent node type does not support children: ${parent.type}`);
+    }
+
+    // If index is specified, insert at that position
+    if (params.index !== undefined && 'children' in parent) {
+      const children = parent.children;
+      if (params.index >= 0 && params.index < children.length) {
+        parent.insertChild(params.index, child);
+      } else {
+        parent.appendChild(child);
+      }
+    } else {
+      parent.appendChild(child);
+    }
+
+    sendResponse({
+      id: command.id,
+      success: true,
+      result: { parentId: parent.id, childId: child.id }
+    });
+  } catch (error) {
+    console.error('Error in handleSemanticAddChild:', error);
+    sendResponse({
+      id: command.id,
+      success: false,
+      error: error.message || 'Unknown error'
     });
   }
 }

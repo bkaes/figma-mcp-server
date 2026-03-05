@@ -226,6 +226,20 @@ export class ToolHandlers {
             name: args.name as string | undefined
           });
 
+        // Semantic abstraction layer tools
+        case FigmaTool.SEMANTIC_CREATE_CONTAINER:
+          return await this.semanticCreateContainer(args);
+        case FigmaTool.SEMANTIC_CREATE_CARD:
+          return await this.semanticCreateCard(args);
+        case FigmaTool.SEMANTIC_CREATE_HEADING:
+          return await this.semanticCreateHeading(args);
+        case FigmaTool.SEMANTIC_CREATE_TEXT:
+          return await this.semanticCreateText(args);
+        case FigmaTool.SEMANTIC_CREATE_BUTTON:
+          return await this.semanticCreateButton(args);
+        case FigmaTool.SEMANTIC_ADD_CHILD:
+          return await this.semanticAddChild(args);
+
         default:
           throw new McpError(
             ErrorCode.MethodNotFound,
@@ -1106,6 +1120,160 @@ export class ToolHandlers {
         ErrorCode.InvalidRequest,
         'Plugin not connected. Please use switch_to_write_mode first, then start the "Figma MCP Bridge" plugin in Figma.'
       );
+    }
+  }
+
+  // ============================================
+  // SEMANTIC ABSTRACTION LAYER HANDLERS
+  // ============================================
+
+  /**
+   * Create a semantic container with auto-layout
+   */
+  private async semanticCreateContainer(args: Record<string, unknown>): Promise<any> {
+    try {
+      this.logger.debug(`Creating semantic container: ${args.name}`);
+      this.ensurePluginConnected();
+
+      const designCreator = this.modeManager.getWriteModeBridge();
+      const result = await designCreator.pluginBridge.sendCommand('semantic-create-container', args);
+
+      return {
+        content: [
+          {
+            type: 'text',
+            text: `Created container "${result.name}" with ID ${result.id}`,
+          },
+        ],
+      };
+    } catch (error) {
+      this.logger.error(`Error creating semantic container: ${args.name}`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Create a semantic card component
+   */
+  private async semanticCreateCard(args: Record<string, unknown>): Promise<any> {
+    try {
+      this.logger.debug(`Creating semantic card: ${args.name}`);
+      this.ensurePluginConnected();
+
+      const designCreator = this.modeManager.getWriteModeBridge();
+      const result = await designCreator.pluginBridge.sendCommand('semantic-create-card', args);
+
+      return {
+        content: [
+          {
+            type: 'text',
+            text: `Created card "${result.name}" with ID ${result.id}`,
+          },
+        ],
+      };
+    } catch (error) {
+      this.logger.error(`Error creating semantic card: ${args.name}`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Create a semantic heading
+   */
+  private async semanticCreateHeading(args: Record<string, unknown>): Promise<any> {
+    try {
+      this.logger.debug(`Creating semantic heading: ${args.text}`);
+      this.ensurePluginConnected();
+
+      const designCreator = this.modeManager.getWriteModeBridge();
+      const result = await designCreator.pluginBridge.sendCommand('semantic-create-heading', args);
+
+      return {
+        content: [
+          {
+            type: 'text',
+            text: `Created heading with ID ${result.id}`,
+          },
+        ],
+      };
+    } catch (error) {
+      this.logger.error(`Error creating semantic heading`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Create semantic body text
+   */
+  private async semanticCreateText(args: Record<string, unknown>): Promise<any> {
+    try {
+      this.logger.debug(`Creating semantic text: ${args.text}`);
+      this.ensurePluginConnected();
+
+      const designCreator = this.modeManager.getWriteModeBridge();
+      const result = await designCreator.pluginBridge.sendCommand('semantic-create-text', args);
+
+      return {
+        content: [
+          {
+            type: 'text',
+            text: `Created text with ID ${result.id}`,
+          },
+        ],
+      };
+    } catch (error) {
+      this.logger.error(`Error creating semantic text`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Create a semantic button
+   */
+  private async semanticCreateButton(args: Record<string, unknown>): Promise<any> {
+    try {
+      this.logger.debug(`Creating semantic button: ${args.label}`);
+      this.ensurePluginConnected();
+
+      const designCreator = this.modeManager.getWriteModeBridge();
+      const result = await designCreator.pluginBridge.sendCommand('semantic-create-button', args);
+
+      return {
+        content: [
+          {
+            type: 'text',
+            text: `Created button "${result.name}" with ID ${result.id}`,
+          },
+        ],
+      };
+    } catch (error) {
+      this.logger.error(`Error creating semantic button: ${args.label}`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Add a child to a container
+   */
+  private async semanticAddChild(args: Record<string, unknown>): Promise<any> {
+    try {
+      this.logger.debug(`Adding child ${args.childId} to parent ${args.parentId}`);
+      this.ensurePluginConnected();
+
+      const designCreator = this.modeManager.getWriteModeBridge();
+      const result = await designCreator.pluginBridge.sendCommand('semantic-add-child', args);
+
+      return {
+        content: [
+          {
+            type: 'text',
+            text: `Added child ${result.childId} to parent ${result.parentId}`,
+          },
+        ],
+      };
+    } catch (error) {
+      this.logger.error(`Error adding child to parent`, error);
+      throw error;
     }
   }
 }

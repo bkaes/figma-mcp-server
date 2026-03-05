@@ -601,6 +601,223 @@ export const WRITE_TOOLS = [
 ];
 
 /**
+ * Semantic abstraction layer tools - high-level design primitives with built-in design tokens
+ */
+export const SEMANTIC_TOOLS = [
+  {
+    name: FigmaTool.SEMANTIC_CREATE_CONTAINER,
+    description: 'Create a layout container with auto-layout. Uses design tokens for consistent spacing, colors, and styling.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Container name' },
+        parentId: { type: 'string', description: 'Parent node ID (optional, defaults to current page)' },
+        direction: {
+          type: 'string',
+          enum: ['row', 'column'],
+          description: 'Stack direction (default: column)',
+        },
+        wrap: { type: 'boolean', description: 'Allow wrapping for row direction (default: false)' },
+        gap: {
+          type: 'string',
+          enum: ['none', 'xs', 'sm', 'md', 'lg', 'xl', '2xl'],
+          description: 'Gap between children using design tokens (default: md)',
+        },
+        padding: {
+          type: 'string',
+          description: 'Padding using design tokens: none, xs, sm, md, lg, xl, 2xl (default: none)',
+        },
+        alignItems: {
+          type: 'string',
+          enum: ['start', 'center', 'end', 'stretch'],
+          description: 'Cross-axis alignment (default: stretch)',
+        },
+        justifyContent: {
+          type: 'string',
+          enum: ['start', 'center', 'end', 'space-between', 'space-around'],
+          description: 'Main-axis alignment (default: start)',
+        },
+        width: {
+          type: ['string', 'number'],
+          description: '"fill" | "hug" | number in pixels (default: hug)',
+        },
+        height: {
+          type: ['string', 'number'],
+          description: '"fill" | "hug" | number in pixels (default: hug)',
+        },
+        minWidth: { type: 'number', description: 'Minimum width constraint' },
+        maxWidth: { type: 'number', description: 'Maximum width constraint' },
+        minHeight: { type: 'number', description: 'Minimum height constraint' },
+        maxHeight: { type: 'number', description: 'Maximum height constraint' },
+        x: { type: 'number', description: 'X position (if not using auto-layout parent)' },
+        y: { type: 'number', description: 'Y position (if not using auto-layout parent)' },
+        background: {
+          type: 'string',
+          description: 'Background color token: primary, secondary, surface, surfaceSecondary, white, gray100-900, etc.',
+        },
+        radius: {
+          type: 'string',
+          enum: ['none', 'sm', 'md', 'lg', 'xl', '2xl', 'full'],
+          description: 'Border radius token (default: none)',
+        },
+        shadow: {
+          type: 'string',
+          enum: ['none', 'sm', 'md', 'lg', 'xl'],
+          description: 'Shadow/elevation token (default: none)',
+        },
+        border: {
+          type: 'object',
+          properties: {
+            color: { type: 'string', description: 'Border color token' },
+            width: { type: 'number', description: 'Border width in pixels (default: 1)' },
+          },
+          description: 'Optional border styling',
+        },
+      },
+      required: ['name'],
+    },
+  },
+  {
+    name: FigmaTool.SEMANTIC_CREATE_CARD,
+    description: 'Create a card component with consistent styling including shadows, borders, and padding.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Card name' },
+        parentId: { type: 'string', description: 'Parent node ID (optional)' },
+        variant: {
+          type: 'string',
+          enum: ['elevated', 'outlined', 'filled'],
+          description: 'Card style variant (default: elevated). Elevated has shadow, outlined has border, filled has background.',
+        },
+        padding: {
+          type: 'string',
+          enum: ['sm', 'md', 'lg', 'xl'],
+          description: 'Internal padding (default: lg)',
+        },
+        gap: {
+          type: 'string',
+          enum: ['none', 'xs', 'sm', 'md', 'lg', 'xl'],
+          description: 'Gap between child elements (default: md)',
+        },
+        width: {
+          type: ['string', 'number'],
+          description: '"fill" | "hug" | number in pixels (default: hug)',
+        },
+        height: {
+          type: ['string', 'number'],
+          description: '"fill" | "hug" | number in pixels (default: hug)',
+        },
+        x: { type: 'number', description: 'X position' },
+        y: { type: 'number', description: 'Y position' },
+      },
+      required: ['name'],
+    },
+  },
+  {
+    name: FigmaTool.SEMANTIC_CREATE_HEADING,
+    description: 'Create a heading with typography presets (h1-h6).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        text: { type: 'string', description: 'Heading text content' },
+        level: {
+          type: 'number',
+          enum: [1, 2, 3, 4, 5, 6],
+          description: 'Heading level h1-h6 (default: 2). h1 is largest, h6 is smallest.',
+        },
+        parentId: { type: 'string', description: 'Parent node ID (optional)' },
+        color: {
+          type: 'string',
+          enum: ['textPrimary', 'textSecondary', 'primary', 'white', 'error', 'success'],
+          description: 'Text color token (default: textPrimary)',
+        },
+        align: {
+          type: 'string',
+          enum: ['left', 'center', 'right'],
+          description: 'Text alignment (default: left)',
+        },
+        width: {
+          type: ['string', 'number'],
+          description: '"fill" | "hug" | number in pixels (default: hug)',
+        },
+      },
+      required: ['text'],
+    },
+  },
+  {
+    name: FigmaTool.SEMANTIC_CREATE_TEXT,
+    description: 'Create body text with typography presets.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        text: { type: 'string', description: 'Text content' },
+        variant: {
+          type: 'string',
+          enum: ['bodyLg', 'bodyMd', 'bodySm', 'bodyXs', 'caption', 'label', 'overline'],
+          description: 'Typography variant (default: bodyMd)',
+        },
+        parentId: { type: 'string', description: 'Parent node ID (optional)' },
+        color: {
+          type: 'string',
+          enum: ['textPrimary', 'textSecondary', 'textMuted', 'primary', 'error', 'success', 'white'],
+          description: 'Text color token (default: textPrimary)',
+        },
+        align: {
+          type: 'string',
+          enum: ['left', 'center', 'right'],
+          description: 'Text alignment (default: left)',
+        },
+        width: {
+          type: ['string', 'number'],
+          description: '"fill" | "hug" | number in pixels (default: hug)',
+        },
+      },
+      required: ['text'],
+    },
+  },
+  {
+    name: FigmaTool.SEMANTIC_CREATE_BUTTON,
+    description: 'Create a button with variant styles and sizes.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        label: { type: 'string', description: 'Button text' },
+        parentId: { type: 'string', description: 'Parent node ID (optional)' },
+        variant: {
+          type: 'string',
+          enum: ['primary', 'secondary', 'outline', 'ghost', 'danger'],
+          description: 'Button style variant (default: primary)',
+        },
+        size: {
+          type: 'string',
+          enum: ['sm', 'md', 'lg'],
+          description: 'Button size (default: md)',
+        },
+        fullWidth: { type: 'boolean', description: 'Make button fill container width (default: false)' },
+        disabled: { type: 'boolean', description: 'Show disabled state (default: false)' },
+        x: { type: 'number', description: 'X position' },
+        y: { type: 'number', description: 'Y position' },
+      },
+      required: ['label'],
+    },
+  },
+  {
+    name: FigmaTool.SEMANTIC_ADD_CHILD,
+    description: 'Add an existing node as a child of a container.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        parentId: { type: 'string', description: 'ID of the parent container' },
+        childId: { type: 'string', description: 'ID of the node to add as child' },
+        index: { type: 'number', description: 'Position to insert at (optional, appends if not specified)' },
+      },
+      required: ['parentId', 'childId'],
+    },
+  },
+];
+
+/**
  * All tool definitions
  */
-export const ALL_TOOLS = [...READONLY_TOOLS, ...WRITE_TOOLS];
+export const ALL_TOOLS = [...READONLY_TOOLS, ...WRITE_TOOLS, ...SEMANTIC_TOOLS];
